@@ -769,34 +769,59 @@ export function renderMubiView(state) {
         </div>
       </div>
 
-      <div class="flex items-center gap-2 overflow-x-auto pb-2 no-scrollbar">
+      <div class="flex items-center gap-2">
         <button
           type="button"
-          data-mubi-cat="Tümü"
-          class="shrink-0 px-3 py-2 rounded-full caption-3 border transition-colors duration-300 ${activeCategory === "Tümü"
-      ? "bg-accent-crimson border-accent-crimson text-white"
-      : "bg-bg-base border-bg-elevated text-ink-secondary hover:text-ink-primary"
-    }"
+          id="mubi-cat-scroll-left"
+          data-mubi-scroll="-360"
+          aria-label="Kategorileri sola kaydır"
+          class="shrink-0 w-9 h-9 rounded-full bg-bg-base border border-bg-elevated hover:border-accent-crimson text-ink-primary flex items-center justify-center shadow-sm transition-all duration-200"
         >
-          Tümü (${uniqueAllMubi.length})
+          ‹
         </button>
-        ${orderedCategories.map((cat, idx) => {
-          const count = cat === "MUBİ Notebook" ? notebookCount : (categoryCounts.get(cat) || 0);
-          const labelPrefix = cat === "MUBİ Notebook" ? "" : `${idx + 1}. `;
-          const countSuffix = count > 0 ? ` (${count})` : "";
-          return `
+        <div
+          id="mubi-cat-bar"
+          class="flex-1 min-w-0 flex items-center gap-2 overflow-x-auto py-1 scroll-smooth no-scrollbar select-none cursor-grab active:cursor-grabbing"
+        >
           <button
             type="button"
-            data-mubi-cat="${escapeHtml(cat)}"
-            class="shrink-0 px-3 py-2 rounded-full caption-3 border transition-colors duration-300 ${activeCategory === cat
-          ? "bg-accent-crimson border-accent-crimson text-white"
-          : "bg-bg-base border-bg-elevated text-ink-secondary hover:text-ink-primary"
-        }"
+            data-mubi-cat="Tümü"
+            ${activeCategory === "Tümü" ? 'data-mubi-active="true"' : ""}
+            class="shrink-0 px-3 py-2 rounded-full caption-3 border transition-colors duration-300 ${activeCategory === "Tümü"
+        ? "bg-accent-crimson border-accent-crimson text-white"
+        : "bg-bg-base border-bg-elevated text-ink-secondary hover:text-ink-primary"
+      }"
           >
-            ${labelPrefix}${escapeHtml(cat)}${countSuffix}
+            Tümü (${uniqueAllMubi.length})
           </button>
-        `;
-        }).join("")}
+          ${orderedCategories.map((cat, idx) => {
+            const count = cat === "MUBİ Notebook" ? notebookCount : (categoryCounts.get(cat) || 0);
+            const labelPrefix = cat === "MUBİ Notebook" ? "" : `${idx + 1}. `;
+            const countSuffix = count > 0 ? ` (${count})` : "";
+            return `
+            <button
+              type="button"
+              data-mubi-cat="${escapeHtml(cat)}"
+              ${activeCategory === cat ? 'data-mubi-active="true"' : ""}
+              class="shrink-0 px-3 py-2 rounded-full caption-3 border transition-colors duration-300 ${activeCategory === cat
+            ? "bg-accent-crimson border-accent-crimson text-white"
+            : "bg-bg-base border-bg-elevated text-ink-secondary hover:text-ink-primary"
+          }"
+            >
+              ${labelPrefix}${escapeHtml(cat)}${countSuffix}
+            </button>
+          `;
+          }).join("")}
+        </div>
+        <button
+          type="button"
+          id="mubi-cat-scroll-right"
+          data-mubi-scroll="360"
+          aria-label="Kategorileri sağa kaydır"
+          class="shrink-0 w-9 h-9 rounded-full bg-bg-base border border-bg-elevated hover:border-accent-crimson text-ink-primary flex items-center justify-center shadow-sm transition-all duration-200"
+        >
+          ›
+        </button>
       </div>
 
       <div class="flex flex-wrap items-center justify-between gap-3 caption-4 text-ink-secondary">

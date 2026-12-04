@@ -63,6 +63,8 @@ const AppState = {
   mubiSearch: "",
   mubiLoadingCategory: "",
   mubiFetchedCategories: new Set(),
+  mubiCatScrollLeft: 0,
+  mubiCatScrollToActive: false,
   intlFestivalFilter: "Tümü",
   trFestivalFilter: "Tümü",
   fundScope: "Tümü",
@@ -2020,10 +2022,96 @@ function bindViewInputs() {
     mubiSelect.addEventListener("change", e => {
       const cat = e.target.value;
       AppState.mubiCategory = cat;
+      AppState.mubiCatScrollToActive = true;
       AppState.pages.mubi = 1;
       renderActiveView();
       void loadMubiCategoryOnDemand(cat);
     });
+  }
+
+  const mubiCatBar = document.getElementById("mubi-cat-bar");
+  if (mubiCatBar) {
+    const leftBtn = document.getElementById("mubi-cat-scroll-left");
+    const rightBtn = document.getElementById("mubi-cat-scroll-right");
+
+    const syncScrollArrows = () => {
+      AppState.mubiCatScrollLeft = mubiCatBar.scrollLeft;
+      const atStart = mubiCatBar.scrollLeft <= 2;
+      const atEnd = mubiCatBar.scrollLeft + mubiCatBar.clientWidth >= mubiCatBar.scrollWidth - 2;
+      if (leftBtn) {
+        leftBtn.disabled = atStart;
+        leftBtn.classList.toggle("opacity-35", atStart);
+        leftBtn.classList.toggle("cursor-default", atStart);
+      }
+      if (rightBtn) {
+        rightBtn.disabled = atEnd;
+        rightBtn.classList.toggle("opacity-35", atEnd);
+        rightBtn.classList.toggle("cursor-default", atEnd);
+      }
+    };
+
+    mubiCatBar.style.scrollBehavior = "auto";
+    mubiCatBar.scrollLeft = AppState.mubiCatScrollLeft || 0;
+    mubiCatBar.style.scrollBehavior = "";
+    syncScrollArrows();
+
+    if (AppState.mubiCatScrollToActive) {
+      AppState.mubiCatScrollToActive = false;
+      const activeBtn = mubiCatBar.querySelector('[data-mubi-active="true"]');
+      if (activeBtn) {
+        activeBtn.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+      }
+    }
+
+    mubiCatBar.addEventListener("scroll", syncScrollArrows, { passive: true });
+    mubiCatBar.addEventListener(
+      "wheel",
+      e => {
+        if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && mubiCatBar.scrollWidth > mubiCatBar.clientWidth) {
+          e.preventDefault();
+          mubiCatBar.scrollLeft += e.deltaY;
+        }
+      },
+      { passive: false }
+    );
+
+    let isDown = false;
+    let startX = 0;
+    let startScroll = 0;
+    let moved = false;
+
+    mubiCatBar.addEventListener("mousedown", e => {
+      if (e.button !== 0) return;
+      isDown = true;
+      moved = false;
+      startX = e.pageX - mubiCatBar.offsetLeft;
+      startScroll = mubiCatBar.scrollLeft;
+    });
+
+    mubiCatBar.addEventListener("mousemove", e => {
+      if (!isDown) return;
+      const x = e.pageX - mubiCatBar.offsetLeft;
+      const walk = x - startX;
+      if (Math.abs(walk) > 6) {
+        moved = true;
+        mubiCatBar.dataset.dragging = "1";
+        mubiCatBar.style.scrollBehavior = "auto";
+        mubiCatBar.scrollLeft = startScroll - walk;
+      }
+    });
+
+    const endDrag = () => {
+      if (!isDown) return;
+      isDown = false;
+      mubiCatBar.style.scrollBehavior = "";
+      if (moved) {
+        setTimeout(() => {
+          delete mubiCatBar.dataset.dragging;
+        }, 60);
+      }
+    };
+    mubiCatBar.addEventListener("mouseup", endDrag);
+    mubiCatBar.addEventListener("mouseleave", endDrag);
   }
 
   function bindDebouncedSearch(selector, getStateKey, pageKeyMap) {
@@ -2657,8 +2745,21 @@ document.addEventListener("click", async e => {
     return;
   }
 
+  const scrollMubiBtn = e.target.closest("[data-mubi-scroll]");
+  if (scrollMubiBtn) {
+    const bar = document.getElementById("mubi-cat-bar");
+    const delta = Number(scrollMubiBtn.getAttribute("data-mubi-scroll")) || 360;
+    if (bar) {
+      bar.scrollBy({ left: delta, behavior: "smooth" });
+    }
+    return;
+  }
+
   const mubiCatBtn = e.target.closest("[data-mubi-cat]");
   if (mubiCatBtn) {
+    const bar = document.getElementById("mubi-cat-bar");
+    if (bar?.dataset.dragging === "1") return;
+    if (bar) AppState.mubiCatScrollLeft = bar.scrollLeft;
     const cat = mubiCatBtn.getAttribute("data-mubi-cat");
     AppState.mubiCategory = cat;
     AppState.pages.mubi = 1;

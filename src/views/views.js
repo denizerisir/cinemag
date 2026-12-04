@@ -155,23 +155,12 @@ function renderMubiCard(film) {
       }
       <div class="p-6 space-y-4 flex-1 flex flex-col justify-between">
         <div class="space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="caption-3 text-accent-crimson">${escapeHtml(film.subCategory)}</span>
-              ${metaParts}
-              <span class="px-2.5 py-0.5 rounded-full bg-bg-surface text-ink-secondary caption-5">MUBİ Seçkisi</span>
-              ${hasIg ? `<span class="px-2.5 py-0.5 rounded-full bg-bg-warm text-accent-gold caption-5 font-medium">IG Hazır</span>` : ""}
-              ${renderAdminIssueBadges(film)}
-            </div>
-            <button
-              type="button"
-              data-stop-prop
-              data-open-ig="${escapeHtml(film.id)}"
-              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-bg-base hover:bg-bg-surface border border-bg-elevated hover:border-accent-crimson caption-3 text-ink-primary transition-colors duration-300"
-            >
-              ${iconSparkle("w-3.5 h-3.5 text-accent-crimson")}
-              <span>IG Metni</span>
-            </button>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="caption-3 text-accent-crimson">${escapeHtml(film.subCategory)}</span>
+            ${metaParts}
+            <span class="px-2.5 py-0.5 rounded-full bg-bg-surface text-ink-secondary caption-5">MUBİ Seçkisi</span>
+            ${hasIg ? `<span class="px-2.5 py-0.5 rounded-full bg-bg-warm text-accent-gold caption-5 font-medium">IG Hazır</span>` : ""}
+            ${renderAdminIssueBadges(film)}
           </div>
 
           <div class="space-y-1">
@@ -227,6 +216,9 @@ function renderMubiCard(film) {
                 ? `<button type="button" data-stop-prop data-delete-article="${escapeHtml(film.id)}" class="button-xsm text-ink-secondary hover:text-accent-crimson transition-colors duration-200" title="İçeriği kalıcı olarak sil">Sil</button>`
                 : ""
               }
+              <button type="button" data-stop-prop data-open-ig="${escapeHtml(film.id)}" class="button-xsm text-accent-gold hover:text-ink-primary transition-colors duration-300">
+                IG Post
+              </button>
               <span class="caption-3 text-accent-crimson group-hover:translate-x-0.5 transition-transform duration-300">İncele →</span>
             </div>
           </div>
@@ -303,29 +295,12 @@ function renderAnimeCard(film) {
       role="button"
       class="cursor-pointer group rounded-2xl bg-bg-base border border-bg-elevated hover:border-bg-muted transition-all duration-300 ease-editorial p-6 space-y-4 shadow-sm"
     >
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="flex flex-wrap items-center gap-2.5">
-          <span class="font-mono caption-3 text-accent-crimson">#${String(film.rank || "").padStart(2, "0")}</span>
-          <span class="font-mono caption-4 text-ink-secondary">${escapeHtml(film.year)}</span>
-          <span class="px-2.5 py-0.5 rounded-full bg-bg-surface text-ink-secondary caption-5">Rotten Tomatoes</span>
-          ${hasIg ? `<span class="px-2.5 py-0.5 rounded-full bg-bg-warm text-accent-gold caption-5 font-medium">IG Hazır</span>` : ""}
-          ${renderAdminIssueBadges(film)}
-        </div>
-        <div class="flex items-center gap-2">
-          ${CinemagDB.canWrite
-            ? `<button type="button" data-stop-prop data-delete-article="${escapeHtml(film.id)}" class="px-2.5 py-1.5 rounded-xl border border-bg-elevated hover:border-accent-crimson caption-4 text-ink-secondary hover:text-accent-crimson transition-colors duration-200" title="İçeriği kalıcı olarak sil">Sil</button>`
-            : ""
-          }
-          <button
-            type="button"
-            data-stop-prop
-            data-open-ig="${escapeHtml(film.id)}"
-            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-bg-base hover:bg-bg-surface border border-bg-elevated hover:border-accent-crimson caption-3 text-ink-primary transition-colors duration-300"
-          >
-            ${iconSparkle("w-3.5 h-3.5 text-accent-crimson")}
-            <span>IG Metni</span>
-          </button>
-        </div>
+      <div class="flex flex-wrap items-center gap-2.5">
+        <span class="font-mono caption-3 text-accent-crimson">#${String(film.rank || "").padStart(2, "0")}</span>
+        <span class="font-mono caption-4 text-ink-secondary">${escapeHtml(film.year)}</span>
+        <span class="px-2.5 py-0.5 rounded-full bg-bg-surface text-ink-secondary caption-5">Rotten Tomatoes</span>
+        ${hasIg ? `<span class="px-2.5 py-0.5 rounded-full bg-bg-warm text-accent-gold caption-5 font-medium">IG Hazır</span>` : ""}
+        ${renderAdminIssueBadges(film)}
       </div>
 
       <div class="space-y-1">
@@ -367,6 +342,23 @@ function renderAnimeCard(film) {
       )
       .join("")}
           </div>
+        </div>
+      </div>
+
+      <div class="pt-3 border-t border-bg-elevated flex items-center justify-between gap-2 caption-4">
+        ${film.sourceUrl
+          ? `<a href="${escapeHtml(film.sourceUrl)}" target="_blank" rel="noopener noreferrer" data-stop-prop class="inline-flex items-center gap-1 text-ink-secondary hover:text-ink-primary underline underline-offset-4"><span>Kaynak</span>${iconArrowUpRight()}</a>`
+          : `<span class="caption-5 text-ink-secondary">Anime Seçkisi</span>`
+        }
+        <div class="flex items-center gap-3">
+          ${CinemagDB.canWrite
+            ? `<button type="button" data-stop-prop data-delete-article="${escapeHtml(film.id)}" class="button-xsm text-ink-secondary hover:text-accent-crimson transition-colors duration-200" title="İçeriği kalıcı olarak sil">Sil</button>`
+            : ""
+          }
+          <button type="button" data-stop-prop data-open-ig="${escapeHtml(film.id)}" class="button-xsm text-accent-gold hover:text-ink-primary transition-colors duration-300">
+            IG Post
+          </button>
+          <span class="button-xsm text-accent-crimson">İncele →</span>
         </div>
       </div>
     </article>

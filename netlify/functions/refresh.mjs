@@ -1352,6 +1352,11 @@ function isLikelyTurkishText(title, content) {
   const trCharMatches = sample.match(/[ğĞşŞıİçÇöÖüÜ]/g) || [];
   const trWordMatches =
     sample.match(/\b(ve|ile|için|bir|olan|sinema|film|festivali|ödül|yönetmen|gösterim|başvuru|programı|yarışma)\b/gi) || [];
+  const enWordMatches =
+    sample.match(/\b(the|and|for|with|from|of|in|to|about|after|before|between|into|his|her|their|who|which|is|are|was|were|a|an)\b/gi) || [];
+  if (enWordMatches.length >= 3 && trCharMatches.length < 2) {
+    return false;
+  }
   return trCharMatches.length >= 3 && trWordMatches.length >= 2;
 }
 
@@ -1359,7 +1364,7 @@ async function translateBatch(batch, apiKey, maxContentChars = 2200, timeoutMsOv
   const compactInput = batch.map(it => ({
     id: it.id,
     title: it.title,
-    content: truncateAtParagraphBoundary(it.content || it.summary, maxContentChars)
+    content: truncateAtParagraphBoundary(it.content || it.synopsis || it.summary, maxContentChars)
   }));
 
   const result = await callGeminiWithFallback({
@@ -1396,7 +1401,7 @@ async function runWithConcurrencyPool(tasks, concurrency = 4) {
   return results;
 }
 
-async function translateItemsToTurkish(items, startedAt = Date.now(), { dedicated = false } = {}) {
+async function translateItemsToTurkish(items, startedAt = Date.now(), { dedicated = false, compactBatch = false } = {}) {
   const turkishSources = new Set([
     "MUBİ Türkiye Koleksiyonları",
     "Film Hafızası",
@@ -1461,10 +1466,16 @@ async function translateItemsToTurkish(items, startedAt = Date.now(), { dedicate
 
   // Dedicated translate_items uses deadline-aware 7.8s primary + multi-model fallback inside Netlify's 8.5s ceiling
   const deadlineAt = IS_NETLIFY_PROD ? startedAt + 8500 : null;
-  const BATCH_SIZE = IS_NETLIFY_PROD || dedicated ? 1 : 3;
-  const CONCURRENCY = dedicated ? (IS_NETLIFY_PROD ? 3 : 4) : IS_NETLIFY_PROD ? 6 : 4;
-  const CONTENT_LIMIT = dedicated ? 1600 : IS_NETLIFY_PROD ? 1500 : 2200;
-  const callTimeout = IS_NETLIFY_PROD ? (dedicated ? 7800 : Math.min(5800, remainingMs)) : 35000;
+  const BATCH_SIZE = compactBatch ? 4 : IS_NETLIFY_PROD || dedicated ? 1 : 3;
+  const CONCURRENCY = compactBatch ? 2 : dedicated ? (IS_NETLIFY_PROD ? 3 : 4) : IS_NETLIFY_PROD ? 6 : 4;
+  const CONTENT_LIMIT = compactBatch ? 900 : dedicated ? 1600 : IS_NETLIFY_PROD ? 1500 : 2200;
+  const callTimeout = IS_NETLIFY_PROD
+    ? compactBatch
+      ? Math.min(6800, Math.max(2500, 8600 - (Date.now() - startedAt)))
+      : dedicated
+        ? 7800
+        : Math.min(5800, remainingMs)
+    : 35000;
   const maxAttempts = IS_NETLIFY_PROD ? (dedicated ? 3 : 2) : 6;
 
   const batches = [];
@@ -1565,7 +1576,7 @@ export default async function handler(req) {
     let finalItems = catRes.items;
     let translation = null;
     if (catRes.ok && catRes.items.length > 0 && body?.skipTranslate !== true) {
-      const trOut = await translateItemsToTurkish(catRes.items, startedAt);
+      const trOut = await translateItemsToTurkish(catRes.items, startedAt, { compactBatch: true });
       finalItems = trOut.items;
       translation = trOut.translation;
     }

@@ -76,6 +76,9 @@ export function mergeDuplicateRecord(existing, incoming) {
     existing.title = incoming.title || existing.title;
     existing.content = incoming.content || existing.content;
     existing.summary = incoming.summary || existing.summary;
+    if (existing.type === "mubi" || existing.type === "anime") {
+      existing.synopsis = incoming.synopsis || incoming.content || existing.synopsis;
+    }
     existing.publishDate = incoming.publishDate || existing.publishDate;
     existing.translatedByGemini = true;
     changed = true;
@@ -83,6 +86,9 @@ export function mergeDuplicateRecord(existing, incoming) {
     existing.content = incoming.content || existing.content;
     existing.summary = incoming.summary || existing.summary;
     existing.title = incoming.title || existing.title;
+    if (existing.type === "mubi" || existing.type === "anime") {
+      existing.synopsis = incoming.synopsis || incoming.content || existing.synopsis;
+    }
     existing.publishDate = incoming.publishDate || existing.publishDate;
     changed = true;
   }
@@ -420,6 +426,11 @@ export const CinemagDB = {
     return before !== this.data.archive_records.length;
   },
 
+  getArticleById(articleId) {
+    if (!articleId || !Array.isArray(this.data?.articles)) return null;
+    return this.data.articles.find(a => a.id === articleId) || null;
+  },
+
   deleteArticle(articleId) {
     const idx = this.data.articles.findIndex(a => a.id === articleId);
     if (idx < 0) return null;
@@ -513,6 +524,9 @@ export const CinemagDB = {
       target.title = tr.title || target.title;
       target.content = tr.content || target.content;
       target.summary = tr.summary || target.summary;
+      if (target.type === "mubi" || target.type === "anime") {
+        target.synopsis = tr.synopsis || tr.content || target.synopsis;
+      }
       target.translatedByGemini = true;
       updated += 1;
     });

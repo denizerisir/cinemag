@@ -482,6 +482,37 @@ function renderAppShell() {
 
 /* ==================== NAVIGATION, STATUS & SEARCH ==================== */
 
+const TURKISH_NEWS_SOURCES = new Set([
+  "MUBİ Türkiye Koleksiyonları",
+  "Film Hafızası",
+  "İstanbul Film Festivali (İKSV)",
+  "Köprüde Buluşmalar (İKSV)",
+  "Antalya Altın Portakal",
+  "Ankara Film Festivali",
+  "Adana Altın Koza",
+  "TRT 12 Punto",
+  "Altyazı Sinema Dergisi",
+  "Beyazperde",
+  "Play Tuşu Sinema"
+]);
+
+function needsTurkishTranslation(item) {
+  if (!item || (item.type !== "news" && item.type !== "mubi")) return false;
+  const sample = `${item.title || ""} ${(item.synopsis || item.summary || item.content || "").slice(0, 360)}`;
+  const looksEnglish =
+    /\b(the|and|for|with|from|is\s+the|are\s+the|box office|weekend|holds strong|dominates|by\s+[A-Z][a-z]+\s+[A-Z][a-z]+|published\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)|tagged as|announces|festival\s+opens|debut\s+features|artist\s+on\s+artist|la\s+biennale|della|puntata|scomparsa)\b/i.test(
+      sample
+    );
+  const trChars = (sample.match(/[ğĞşŞıİ]/g) || []).length;
+  const enWordHits = (
+    sample.match(/\b(the|and|for|with|from|of|in|to|about|after|before|between|into|his|her|their|who|which|is|are|was|were|a|an)\b/gi) ||
+    []
+  ).length;
+  if ((enWordHits >= 3 || looksEnglish) && trChars < 2) return true;
+  if (TURKISH_NEWS_SOURCES.has(item.source)) return false;
+  return !item.translatedByGemini && trChars < 2;
+}
+
 function getTabCount(tabId) {
   const articles = CinemagDB.data.articles;
   switch (tabId) {
@@ -811,33 +842,6 @@ async function triggerManualRefresh() {
     await Promise.all(workers);
   };
 
-  const TURKISH_NEWS_SOURCES = new Set([
-    "MUBİ Türkiye Koleksiyonları",
-    "Film Hafızası",
-    "İstanbul Film Festivali (İKSV)",
-    "Köprüde Buluşmalar (İKSV)",
-    "Antalya Altın Portakal",
-    "Ankara Film Festivali",
-    "Adana Altın Koza",
-    "TRT 12 Punto",
-    "Altyazı Sinema Dergisi",
-    "Beyazperde",
-    "Play Tuşu Sinema"
-  ]);
-
-  const needsTurkishTranslation = item => {
-    if (!item || (item.type !== "news" && item.type !== "mubi")) return false;
-    const sample = `${item.title || ""} ${(item.synopsis || item.summary || "").slice(0, 320)}`;
-    const looksEnglish =
-      /\b(the|and|for|with|from|is\s+the|are\s+the|box office|weekend|holds strong|dominates|by\s+[A-Z][a-z]+\s+[A-Z][a-z]+|published\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)|tagged as|announces|festival\s+opens|debut\s+features|artist\s+on\s+artist|la\s+biennale|della|puntata|scomparsa)\b/i.test(
-        sample
-      );
-    const trChars = (sample.match(/[ğĞşŞıİ]/g) || []).length;
-    if (looksEnglish && trChars < 2) return true;
-    if (TURKISH_NEWS_SOURCES.has(item.source)) return false;
-    return !item.translatedByGemini && trChars < 2;
-  };
-
   // Already-synced (and already-Turkish) + archived canonical URLs
   const allKnownCanonical = new Set();
   for (const a of CinemagDB.data.articles || []) {
@@ -962,9 +966,11 @@ async function triggerManualRefresh() {
           backendUrl,
           batch.map(a => ({
             id: a.id,
+            type: a.type,
             title: a.title,
+            synopsis: a.synopsis,
             summary: a.summary,
-            content: String(a.content || a.summary || "").slice(0, 1800),
+            content: String(a.content || a.synopsis || a.summary || "").slice(0, 1800),
             source: a.source,
             sourceUrl: a.sourceUrl
           }))
@@ -1889,6 +1895,48 @@ function renderHomeIgImagePreview() {
   `;
 }
 
+async function translateUntranslatedMubiItems(category) {
+  if (AppState.user?.role !== "editor") return 0;
+  const cat = String(category || "").trim();
+  const stillForeign = (CinemagDB.data?.articles || []).filter(
+    a => a.type === "mubi" && (!cat || String(a.subCategory || "").trim() === cat) && needsTurkishTranslation(a)
+  );
+  if (stillForeign.length === 0) return 0;
+
+  const backendUrl = CinemagDB.data.settings.backendUrl || "/api/refresh";
+  let translatedTotal = 0;
+
+  for (let i = 0; i < stillForeign.length; i += 4) {
+    const batch = stillForeign.slice(i, i + 4);
+    try {
+      const trRes = await callTranslateItemsBackend(
+        backendUrl,
+        batch.map(a => ({
+          id: a.id,
+          type: a.type,
+          title: a.title,
+          synopsis: a.synopsis,
+          summary: a.summary,
+          content: String(a.content || a.synopsis || a.summary || "").slice(0, 1200),
+          source: a.source,
+          sourceUrl: a.sourceUrl
+        }))
+      );
+      if (Array.isArray(trRes?.items)) {
+        translatedTotal += CinemagDB.applyTranslations(trRes.items, { persist: CinemagDB.canWrite });
+      }
+      if (trRes?.translation?.enabled === false) break;
+    } catch {
+      // keep responsive
+    }
+  }
+
+  if (translatedTotal > 0) {
+    renderActiveView();
+  }
+  return translatedTotal;
+}
+
 async function loadMubiCategoryOnDemand(category, { force = false } = {}) {
   const cat = String(category || "").trim();
   if (!cat || cat === "Tümü" || cat === "MUBİ Notebook") return;
@@ -1897,6 +1945,10 @@ async function loadMubiCategoryOnDemand(category, { force = false } = {}) {
     a => a.type === "mubi" && String(a.subCategory || "").trim() === cat
   );
   if (!force && (hasExisting || AppState.mubiFetchedCategories.has(cat))) {
+    const translatedExisting = await translateUntranslatedMubiItems(cat);
+    if (translatedExisting > 0) {
+      showToast(`"${cat}": ${translatedExisting} film Türkçeye çevrildi.`, "success");
+    }
     return;
   }
 
@@ -1912,7 +1964,10 @@ async function loadMubiCategoryOnDemand(category, { force = false } = {}) {
     if (items.length > 0) {
       CinemagDB.mergeIncomingRecords(items, { persist: CinemagDB.canWrite });
       renderNavigation();
-      showToast(`"${cat}": ${items.length} film MUBİ'den yüklendi.`, "success");
+      renderActiveView();
+      const extraTranslated = await translateUntranslatedMubiItems(cat);
+      const trMsg = extraTranslated > 0 ? ` (${extraTranslated} içerik Türkçeye çevrildi)` : "";
+      showToast(`"${cat}": ${items.length} film MUBİ'den yüklendi${trMsg}.`, "success");
     } else {
       showToast(`"${cat}" kategorisi için yeni film bulunamadı.`, "info");
     }
@@ -2411,6 +2466,26 @@ document.addEventListener("click", async e => {
     return;
   }
 
+  const deleteArticleEarly = e.target.closest("[data-delete-article]");
+  if (deleteArticleEarly && AppState.authenticated) {
+    e.stopPropagation();
+    if (!requireEditorRole("İçerik silme")) return;
+    const id = deleteArticleEarly.getAttribute("data-delete-article");
+    const targetItem = CinemagDB.getArticleById(id);
+    if (!targetItem) return;
+    const confirmed = window.confirm(`"${targetItem.title}" içeriğini kalıcı olarak silmek istiyor musunuz?`);
+    if (!confirmed) return;
+    const removed = CinemagDB.deleteArticle(id);
+    if (removed) {
+      closeDetailModal();
+      updateHeaderStatus();
+      renderNavigation();
+      renderActiveView();
+      showToast(`"${removed.title}" kalıcı olarak silindi.`, "info");
+    }
+    return;
+  }
+
   const stopEl = e.target.closest("[data-stop-prop]");
   if (stopEl) {
     e.stopPropagation();
@@ -2815,25 +2890,6 @@ document.addEventListener("click", async e => {
   const openArchiveEl = e.target.closest("[data-open-archive]");
   if (openArchiveEl) {
     openArchiveDetail(openArchiveEl.getAttribute("data-open-archive"));
-    return;
-  }
-
-  const deleteArticleBtn = e.target.closest("[data-delete-article]");
-  if (deleteArticleBtn) {
-    if (!requireEditorRole("İçerik silme")) return;
-    const id = deleteArticleBtn.getAttribute("data-delete-article");
-    const targetItem = CinemagDB.getArticleById(id);
-    if (!targetItem) return;
-    const confirmed = window.confirm(`"${targetItem.title}" içeriğini kalıcı olarak silmek istiyor musunuz?`);
-    if (!confirmed) return;
-    const removed = CinemagDB.deleteArticle(id);
-    if (removed) {
-      closeDetailModal();
-      updateHeaderStatus();
-      renderNavigation();
-      renderActiveView();
-      showToast(`"${removed.title}" kalıcı olarak silindi.`, "info");
-    }
     return;
   }
 

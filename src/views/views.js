@@ -105,6 +105,24 @@ function renderPaginationControls(pageInfo, pageKey) {
 
 /* ==================== SHARED CARD RENDERERS ==================== */
 
+function renderAdminIssueBadges(item) {
+  if (!CinemagDB.canWrite) return "";
+  const missingImage = !String(item?.imageUrl || "").trim();
+  const bodyLen = String(item?.content || item?.synopsis || item?.summary || item?.purpose || "").trim().length;
+  const missingContent = bodyLen < 40;
+  if (!missingImage && !missingContent) return "";
+  return [
+    missingImage
+      ? `<span class="px-2 py-0.5 rounded-md bg-bg-warm border border-accent-crimson/40 caption-5 text-accent-crimson font-medium">Görsel Yok</span>`
+      : "",
+    missingContent
+      ? `<span class="px-2 py-0.5 rounded-md bg-bg-warm border border-accent-crimson/40 caption-5 text-accent-crimson font-medium">İçerik Eksik</span>`
+      : ""
+  ]
+    .filter(Boolean)
+    .join("");
+}
+
 function renderMubiCard(film) {
   const awards = splitTags(film.awards);
   const festivals = splitTags(film.festivals);
@@ -143,6 +161,7 @@ function renderMubiCard(film) {
               ${metaParts}
               <span class="px-2.5 py-0.5 rounded-full bg-bg-surface text-ink-secondary caption-5">MUBİ Seçkisi</span>
               ${hasIg ? `<span class="px-2.5 py-0.5 rounded-full bg-bg-warm text-accent-gold caption-5 font-medium">IG Hazır</span>` : ""}
+              ${renderAdminIssueBadges(film)}
             </div>
             <button
               type="button"
@@ -198,12 +217,18 @@ function renderMubiCard(film) {
             : ""
           }
 
-          <div class="pt-3 border-t border-bg-elevated flex items-center justify-between">
+          <div class="pt-3 border-t border-bg-elevated flex items-center justify-between gap-2">
             ${film.sourceUrl
               ? `<a href="${escapeHtml(film.sourceUrl)}" target="_blank" rel="noopener noreferrer" data-stop-prop class="inline-flex items-center gap-1 caption-4 text-ink-secondary hover:text-accent-gold transition-colors duration-300">MUBİ'de Aç ${iconArrowUpRight("w-3.5 h-3.5")}</a>`
               : `<span class="caption-5 text-ink-secondary">MUBİ Türkiye Seçkisi</span>`
             }
-            <span class="caption-3 text-accent-crimson group-hover:translate-x-0.5 transition-transform duration-300">İncele →</span>
+            <div class="flex items-center gap-3">
+              ${CinemagDB.canWrite
+                ? `<button type="button" data-stop-prop data-delete-article="${escapeHtml(film.id)}" class="button-xsm text-ink-secondary hover:text-accent-crimson transition-colors duration-200" title="İçeriği kalıcı olarak sil">Sil</button>`
+                : ""
+              }
+              <span class="caption-3 text-accent-crimson group-hover:translate-x-0.5 transition-transform duration-300">İncele →</span>
+            </div>
           </div>
         </div>
       </div>
@@ -284,16 +309,23 @@ function renderAnimeCard(film) {
           <span class="font-mono caption-4 text-ink-secondary">${escapeHtml(film.year)}</span>
           <span class="px-2.5 py-0.5 rounded-full bg-bg-surface text-ink-secondary caption-5">Rotten Tomatoes</span>
           ${hasIg ? `<span class="px-2.5 py-0.5 rounded-full bg-bg-warm text-accent-gold caption-5 font-medium">IG Hazır</span>` : ""}
+          ${renderAdminIssueBadges(film)}
         </div>
-        <button
-          type="button"
-          data-stop-prop
-          data-open-ig="${escapeHtml(film.id)}"
-          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-bg-base hover:bg-bg-surface border border-bg-elevated hover:border-accent-crimson caption-3 text-ink-primary transition-colors duration-300"
-        >
-          ${iconSparkle("w-3.5 h-3.5 text-accent-crimson")}
-          <span>IG Metni</span>
-        </button>
+        <div class="flex items-center gap-2">
+          ${CinemagDB.canWrite
+            ? `<button type="button" data-stop-prop data-delete-article="${escapeHtml(film.id)}" class="px-2.5 py-1.5 rounded-xl border border-bg-elevated hover:border-accent-crimson caption-4 text-ink-secondary hover:text-accent-crimson transition-colors duration-200" title="İçeriği kalıcı olarak sil">Sil</button>`
+            : ""
+          }
+          <button
+            type="button"
+            data-stop-prop
+            data-open-ig="${escapeHtml(film.id)}"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-bg-base hover:bg-bg-surface border border-bg-elevated hover:border-accent-crimson caption-3 text-ink-primary transition-colors duration-300"
+          >
+            ${iconSparkle("w-3.5 h-3.5 text-accent-crimson")}
+            <span>IG Metni</span>
+          </button>
+        </div>
       </div>
 
       <div class="space-y-1">
@@ -376,11 +408,12 @@ function renderNewsArticleCard(article) {
         <p class="body-6 text-ink-secondary line-clamp-3">
           ${escapeHtml(article.summary || article.synopsis || "")}
         </p>
-        ${(vidCount > 0 || imgCount > 1 || linkCount > 0) ? `
+        ${(vidCount > 0 || imgCount > 1 || linkCount > 0 || CinemagDB.canWrite) ? `
           <div class="flex flex-wrap items-center gap-1.5 pt-1">
             ${vidCount > 0 ? `<span class="px-2 py-0.5 rounded-md bg-bg-warm border border-accent-crimson/40 caption-5 text-accent-crimson">Video (${vidCount})</span>` : ""}
             ${imgCount > 1 ? `<span class="px-2 py-0.5 rounded-md bg-bg-surface border border-bg-elevated caption-5 text-ink-secondary">${imgCount} Görsel</span>` : ""}
             ${linkCount > 0 ? `<span class="px-2 py-0.5 rounded-md bg-bg-surface border border-bg-elevated caption-5 text-accent-gold">${linkCount} Bağlantı</span>` : ""}
+            ${renderAdminIssueBadges(article)}
           </div>
         ` : ""}
       </div>
@@ -396,6 +429,10 @@ function renderNewsArticleCard(article) {
           ${iconArrowUpRight()}
         </a>
         <div class="flex items-center gap-3">
+          ${CinemagDB.canWrite
+            ? `<button type="button" data-stop-prop data-delete-article="${escapeHtml(article.id)}" class="button-xsm text-ink-secondary hover:text-accent-crimson transition-colors duration-200" title="İçeriği kalıcı olarak sil">Sil</button>`
+            : ""
+          }
           <button type="button" data-stop-prop data-open-ig="${escapeHtml(article.id)}" class="button-xsm text-accent-gold hover:text-ink-primary transition-colors duration-300">
             IG Post
           </button>
@@ -647,56 +684,65 @@ export function renderMubiView(state) {
     a => a.type === "mubi" || a.category === "MUBİ Film Önerileri"
   );
 
-  // Build live category counts dynamically: MUBİ collections first, MUBİ Notebook at end
-  const collectionOrder = [];
+  // Deduplicate visually for the "Tümü" overview so shared films appear once
+  const uniqueAllMubi = [];
+  const seenOverviewKeys = new Set();
+  for (const item of allMubi) {
+    const key = String(item.sourceUrl || item.title || item.id).trim().toLowerCase();
+    if (key && seenOverviewKeys.has(key)) continue;
+    if (key) seenOverviewKeys.add(key);
+    uniqueAllMubi.push(item);
+  }
+
   const categoryCounts = new Map();
   let notebookCount = 0;
-
   for (const item of allMubi) {
     const cat = String(item.subCategory || "MUBİ Notebook").trim();
     if (item.type === "news" || cat === "MUBİ Notebook") {
       notebookCount++;
       continue;
     }
-    if (!categoryCounts.has(cat)) {
-      categoryCounts.set(cat, 0);
-      collectionOrder.push(cat);
-    }
-    categoryCounts.set(cat, categoryCounts.get(cat) + 1);
+    categoryCounts.set(cat, (categoryCounts.get(cat) || 0) + 1);
   }
 
-  const categoryEntries = collectionOrder.map(cat => [cat, categoryCounts.get(cat) || 0]);
-  if (notebookCount > 0) {
-    categoryEntries.push(["MUBİ Notebook", notebookCount]);
-  }
-  if (categoryEntries.length === 0) {
-    MUBI_CATEGORIES.forEach(cat => categoryEntries.push([cat, 0]));
+  const extraCategories = Array.from(categoryCounts.keys()).filter(cat => !MUBI_CATEGORIES.includes(cat));
+  const orderedCategories = [...MUBI_CATEGORIES, ...extraCategories];
+  if (notebookCount > 0 && !orderedCategories.includes("MUBİ Notebook")) {
+    orderedCategories.push("MUBİ Notebook");
   }
 
   const activeCategory =
-    state.mubiCategory === "Tümü" || categoryEntries.some(([c]) => c === state.mubiCategory)
+    state.mubiCategory === "Tümü" || orderedCategories.includes(state.mubiCategory)
       ? state.mubiCategory
       : "Tümü";
 
   const q = state.mubiSearch.trim().toLowerCase();
 
-  const filtered = allMubi.filter(f => {
-    const itemCat = String(f.subCategory || "MUBİ Notebook").trim();
-    const matchCat = activeCategory === "Tümü" || itemCat === activeCategory;
+  const sourcePool =
+    activeCategory === "Tümü"
+      ? uniqueAllMubi
+      : allMubi.filter(f => String(f.subCategory || "MUBİ Notebook").trim() === activeCategory);
+
+  const filtered = sourcePool.filter(f => {
     const matchSearch =
       !q ||
       [f.title, f.originalTitle, f.director, f.country, f.genres, f.subCategory, f.synopsis, f.summary, f.content, f.categoryConnection]
         .join(" ")
         .toLowerCase()
         .includes(q);
-    return matchCat && matchSearch;
+    return matchSearch;
   });
+
+  const isLoadingActiveCat =
+    activeCategory !== "Tümü" && state.mubiLoadingCategory === activeCategory;
+  const canFetchFromMubi =
+    activeCategory !== "Tümü" && activeCategory !== "MUBİ Notebook" && MUBI_CATEGORIES.includes(activeCategory);
 
   return `
     <div class="space-y-6">
       <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-bg-elevated pb-5">
         <div>
-          <p class="caption-3 uppercase tracking-widest text-accent-gold">${allMubi.length} İçerik · ${categoryEntries.length} Kategori</p>
+          <p class="caption-3 uppercase tracking-widest text-accent-gold">${MUBI_CATEGORIES.length} Kategori · ${uniqueAllMubi.length} İçerik</p>
           <h1 class="heading-3 text-ink-primary mt-1">MUBİ Film Önerileri</h1>
         </div>
         <div class="flex flex-col sm:flex-row gap-3 w-full lg:w-auto">
@@ -705,12 +751,13 @@ export function renderMubiView(state) {
             aria-label="MUBİ kategorisi seç"
             class="min-h-[44px] bg-bg-surface border border-bg-elevated focus:border-accent-gold rounded-lg px-3 py-2 body-6 text-ink-primary focus:outline-none sm:w-72"
           >
-            <option value="Tümü" ${activeCategory === "Tümü" ? "selected" : ""}>Tüm Kategoriler (${categoryEntries.length} Kategori · ${allMubi.length} İçerik)</option>
-            ${categoryEntries.map(
-    ([cat, count], idx) => `
-              <option value="${escapeHtml(cat)}" ${activeCategory === cat ? "selected" : ""}>${idx + 1}. ${escapeHtml(cat)} (${count})</option>
-            `
-  ).join("")}
+            <option value="Tümü" ${activeCategory === "Tümü" ? "selected" : ""}>Tüm Kategoriler (${MUBI_CATEGORIES.length} Kategori · ${uniqueAllMubi.length} İçerik)</option>
+            ${orderedCategories.map((cat, idx) => {
+              const count = cat === "MUBİ Notebook" ? notebookCount : (categoryCounts.get(cat) || 0);
+              const labelPrefix = cat === "MUBİ Notebook" ? "" : `${idx + 1}. `;
+              const countSuffix = count > 0 ? ` (${count})` : "";
+              return `<option value="${escapeHtml(cat)}" ${activeCategory === cat ? "selected" : ""}>${labelPrefix}${escapeHtml(cat)}${countSuffix}</option>`;
+            }).join("")}
           </select>
           <input
             id="mubi-search-input"
@@ -731,10 +778,13 @@ export function renderMubiView(state) {
       : "bg-bg-base border-bg-elevated text-ink-secondary hover:text-ink-primary"
     }"
         >
-          Tümü (${allMubi.length})
+          Tümü (${uniqueAllMubi.length})
         </button>
-        ${categoryEntries.map(
-      ([cat, count]) => `
+        ${orderedCategories.map((cat, idx) => {
+          const count = cat === "MUBİ Notebook" ? notebookCount : (categoryCounts.get(cat) || 0);
+          const labelPrefix = cat === "MUBİ Notebook" ? "" : `${idx + 1}. `;
+          const countSuffix = count > 0 ? ` (${count})` : "";
+          return `
           <button
             type="button"
             data-mubi-cat="${escapeHtml(cat)}"
@@ -743,25 +793,52 @@ export function renderMubiView(state) {
           : "bg-bg-base border-bg-elevated text-ink-secondary hover:text-ink-primary"
         }"
           >
-            ${escapeHtml(cat)} (${count})
+            ${labelPrefix}${escapeHtml(cat)}${countSuffix}
           </button>
-        `
-    ).join("")}
+        `;
+        }).join("")}
       </div>
 
-      <div class="flex items-center justify-between caption-4 text-ink-secondary">
-        <span>Gösterilen: <strong class="font-mono text-ink-primary">${filtered.length}</strong> / ${allMubi.length}</span>
-        ${activeCategory !== "Tümü" || state.mubiSearch
-      ? `<button type="button" data-clear-mubi class="text-accent-crimson hover:underline">Filtreleri temizle</button>`
-      : ""
-    }
+      <div class="flex flex-wrap items-center justify-between gap-3 caption-4 text-ink-secondary">
+        <span>
+          Gösterilen: <strong class="font-mono text-ink-primary">${filtered.length}</strong> / ${activeCategory === "Tümü" ? uniqueAllMubi.length : sourcePool.length}
+        </span>
+        <div class="flex items-center gap-3">
+          ${canFetchFromMubi
+            ? `<button
+                type="button"
+                data-fetch-mubi-cat="${escapeHtml(activeCategory)}"
+                ${isLoadingActiveCat ? "disabled" : ""}
+                class="px-3 py-1.5 rounded-lg bg-bg-base border border-bg-elevated hover:border-accent-gold caption-4 text-ink-primary transition-colors duration-200 disabled:opacity-60"
+              >
+                ${isLoadingActiveCat ? "MUBİ'den çekiliyor..." : "MUBİ'den Güncelle"}
+              </button>`
+            : ""
+          }
+          ${activeCategory !== "Tümü" || state.mubiSearch
+            ? `<button type="button" data-clear-mubi class="text-accent-crimson hover:underline">Filtreleri temizle</button>`
+            : ""
+          }
+        </div>
       </div>
 
       ${(() => {
+        if (isLoadingActiveCat && filtered.length === 0) {
+          return `<div class="p-10 rounded-2xl bg-bg-base border border-bg-elevated text-center space-y-2">
+              <p class="body-5 text-ink-primary font-medium">"${escapeHtml(activeCategory)}" kategorisi MUBİ Türkiye'den çekiliyor...</p>
+              <p class="caption-4 text-ink-secondary">Bu filtreye ait güncel MUBİ filmleri getiriliyor.</p>
+            </div>`;
+        }
         const paged = paginateList(filtered, state, "mubi");
         if (filtered.length === 0) {
-          return `<div class="p-10 rounded-2xl bg-bg-base border border-bg-elevated text-center body-6 text-ink-secondary">
-              Seçili kriterlere uygun film bulunamadı.
+          return `<div class="p-10 rounded-2xl bg-bg-base border border-bg-elevated text-center space-y-4">
+              <p class="body-6 text-ink-secondary">Seçili kriterlere uygun film bulunamadı.</p>
+              ${canFetchFromMubi
+                ? `<button type="button" data-fetch-mubi-cat="${escapeHtml(activeCategory)}" class="btn-primary">
+                    "${escapeHtml(activeCategory)}" Filmlerini MUBİ'den Çek
+                  </button>`
+                : ""
+              }
             </div>`;
         }
         return `<div class="grid grid-cols-1 md:grid-cols-2 gap-5">

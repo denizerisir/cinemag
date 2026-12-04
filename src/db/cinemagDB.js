@@ -128,8 +128,9 @@ export function deduplicateArticles(articles) {
     if (!raw || !raw.title) continue;
     const item = { ...raw };
     const urlKey = item.sourceUrl ? normalizeCanonicalUrl(item.sourceUrl) : "";
-    const titleKey = normalizeTitleKey(item.category, item.title);
-    const origKey = item.originalTitle ? normalizeTitleKey(item.category, item.originalTitle) : "";
+    const titleScope = item.type === "mubi" ? `${item.category}::${item.subCategory || ""}` : item.category;
+    const titleKey = normalizeTitleKey(titleScope, item.title);
+    const origKey = item.originalTitle ? normalizeTitleKey(titleScope, item.originalTitle) : "";
 
     const existing =
       (item.id && byId.get(item.id)) ||
@@ -141,10 +142,12 @@ export function deduplicateArticles(articles) {
     if (existing) {
       mergeDuplicateRecord(existing, item);
       // Register any newly discovered keys on the survivor
-      const newTitleKey = normalizeTitleKey(existing.category, existing.title);
+      const survivorScope =
+        existing.type === "mubi" ? `${existing.category}::${existing.subCategory || ""}` : existing.category;
+      const newTitleKey = normalizeTitleKey(survivorScope, existing.title);
       if (newTitleKey) byTitleKey.set(newTitleKey, existing);
       if (existing.originalTitle) {
-        const newOrigKey = normalizeTitleKey(existing.category, existing.originalTitle);
+        const newOrigKey = normalizeTitleKey(survivorScope, existing.originalTitle);
         if (newOrigKey) byOrigKey.set(newOrigKey, existing);
       }
       if (existing.type === "news" && urlKey) byUrl.set(urlKey, existing);
@@ -417,6 +420,14 @@ export const CinemagDB = {
     return before !== this.data.archive_records.length;
   },
 
+  deleteArticle(articleId) {
+    const idx = this.data.articles.findIndex(a => a.id === articleId);
+    if (idx < 0) return null;
+    const [removed] = this.data.articles.splice(idx, 1);
+    this.save();
+    return removed;
+  },
+
   mergeIncomingRecords(incomingItems, { persist = true } = {}) {
     if (!Array.isArray(incomingItems)) return 0;
     let added = 0;
@@ -431,10 +442,11 @@ export const CinemagDB = {
       if (a.id) byId.set(a.id, a);
       const urlKey = a.sourceUrl ? normalizeCanonicalUrl(a.sourceUrl) : "";
       if (a.type === "news" && urlKey) byUrl.set(urlKey, a);
-      const titleKey = normalizeTitleKey(a.category, a.title);
+      const titleScope = a.type === "mubi" ? `${a.category}::${a.subCategory || ""}` : a.category;
+      const titleKey = normalizeTitleKey(titleScope, a.title);
       if (titleKey) byTitleKey.set(titleKey, a);
       if (a.originalTitle) {
-        const origKey = normalizeTitleKey(a.category, a.originalTitle);
+        const origKey = normalizeTitleKey(titleScope, a.originalTitle);
         if (origKey) byOrigKey.set(origKey, a);
       }
     });
@@ -442,8 +454,9 @@ export const CinemagDB = {
     incomingItems.forEach(item => {
       if (!item || !item.id || !item.title) return;
       const urlKey = item.sourceUrl ? normalizeCanonicalUrl(item.sourceUrl) : "";
-      const titleKey = normalizeTitleKey(item.category, item.title);
-      const origKey = item.originalTitle ? normalizeTitleKey(item.category, item.originalTitle) : "";
+      const titleScope = item.type === "mubi" ? `${item.category}::${item.subCategory || ""}` : item.category;
+      const titleKey = normalizeTitleKey(titleScope, item.title);
+      const origKey = item.originalTitle ? normalizeTitleKey(titleScope, item.originalTitle) : "";
       const existing =
         byId.get(item.id) ||
         (item.type === "news" && urlKey ? byUrl.get(urlKey) : null) ||
@@ -452,10 +465,12 @@ export const CinemagDB = {
 
       if (existing) {
         if (mergeDuplicateRecord(existing, item)) {
-          const newTitleKey = normalizeTitleKey(existing.category, existing.title);
+          const survivorScope =
+            existing.type === "mubi" ? `${existing.category}::${existing.subCategory || ""}` : existing.category;
+          const newTitleKey = normalizeTitleKey(survivorScope, existing.title);
           if (newTitleKey) byTitleKey.set(newTitleKey, existing);
           if (existing.originalTitle) {
-            const newOrigKey = normalizeTitleKey(existing.category, existing.originalTitle);
+            const newOrigKey = normalizeTitleKey(survivorScope, existing.originalTitle);
             if (newOrigKey) byOrigKey.set(newOrigKey, existing);
           }
           updated++;

@@ -175,3 +175,32 @@ export async function callTranslateItemsBackend(backendUrl, items) {
     throw err;
   }
 }
+
+export async function callFetchMubiCategory(backendUrl, category) {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 15000);
+  try {
+    const resp = await fetch(backendUrl || "/api/refresh", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        trigger: "fetch_mubi_category",
+        category
+      }),
+      signal: controller.signal
+    });
+    clearTimeout(timeoutId);
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      throw new Error(data.error || `MUBİ kategori verisi alınamadı (HTTP ${resp.status})`);
+    }
+    return data;
+  } catch (err) {
+    clearTimeout(timeoutId);
+    if (err?.name === "AbortError") {
+      throw new Error("MUBİ kategori isteği zaman aşımına uğradı.");
+    }
+    throw err;
+  }
+}

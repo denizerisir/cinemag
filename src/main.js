@@ -23,6 +23,7 @@ import { NAV_TABS, OFFICIAL_SOURCES } from "./data/constants.js";
 import { CinemagDB, normalizeCanonicalUrl } from "./db/cinemagDB.js";
 import {
   askGeminiAssistant,
+  callFetchMubiCategory,
   callRefreshBackend,
   callTranslateItemsBackend,
   fetchSession,
@@ -60,6 +61,8 @@ const AppState = {
   activeTab: "home",
   mubiCategory: "Tümü",
   mubiSearch: "",
+  mubiLoadingCategory: "",
+  mubiFetchedCategories: new Set(),
   intlFestivalFilter: "Tümü",
   trFestivalFilter: "Tümü",
   fundScope: "Tümü",
@@ -131,6 +134,7 @@ function applyReadOnlyGuards() {
     "[data-ig-download-draft-png]",
     "[data-export-json]",
     "[data-archive-single]",
+    "[data-delete-article]",
     "[data-restore-archive]",
     "[data-delete-archive]",
     "[data-reset-db]",
@@ -820,8 +824,8 @@ async function triggerManualRefresh() {
   ]);
 
   const needsTurkishTranslation = item => {
-    if (!item || item.type !== "news") return false;
-    const sample = `${item.title || ""} ${(item.summary || "").slice(0, 320)}`;
+    if (!item || (item.type !== "news" && item.type !== "mubi")) return false;
+    const sample = `${item.title || ""} ${(item.synopsis || item.summary || "").slice(0, 320)}`;
     const looksEnglish =
       /\b(the|and|for|with|from|is\s+the|are\s+the|box office|weekend|holds strong|dominates|by\s+[A-Z][a-z]+\s+[A-Z][a-z]+|published\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)|tagged as|announces|festival\s+opens|debut\s+features|artist\s+on\s+artist|la\s+biennale|della|puntata|scomparsa)\b/i.test(
         sample
@@ -1451,7 +1455,10 @@ function renderDetailModalContent(item, archiveMeta) {
       </button>
       ${archiveMeta
       ? `<button type="button" data-restore-archive="${escapeHtml(archiveMeta.archiveId)}" data-close-detail class="inline-flex items-center justify-center py-2 px-3 min-h-[44px] rounded-lg bg-accent-emerald text-white button-sm">GERİ AL</button>`
-      : `<button type="button" data-archive-single="${escapeHtml(item.id)}" data-close-detail class="btn-secondary">Arşive At</button>`
+      : `${CinemagDB.canWrite
+          ? `<button type="button" data-delete-article="${escapeHtml(item.id)}" class="inline-flex items-center justify-center py-2 px-3 min-h-[44px] rounded-lg border border-accent-crimson/40 text-accent-crimson hover:bg-accent-crimson hover:text-white button-sm transition-colors">Sil</button>`
+          : ""
+        }<button type="button" data-archive-single="${escapeHtml(item.id)}" data-close-detail class="btn-secondary">Arşive At</button>`
     }
       <button type="button" data-close-detail class="btn-primary">Kapat</button>
     </div>
@@ -1880,6 +1887,43 @@ function renderHomeIgImagePreview() {
   `;
 }
 
+async function loadMubiCategoryOnDemand(category, { force = false } = {}) {
+  const cat = String(category || "").trim();
+  if (!cat || cat === "Tümü" || cat === "MUBİ Notebook") return;
+
+  const hasExisting = CinemagDB.data.articles.some(
+    a => a.type === "mubi" && String(a.subCategory || "").trim() === cat
+  );
+  if (!force && (hasExisting || AppState.mubiFetchedCategories.has(cat))) {
+    return;
+  }
+
+  AppState.mubiLoadingCategory = cat;
+  renderActiveView();
+
+  try {
+    const backendUrl = CinemagDB.data.settings.backendUrl || "/api/refresh";
+    const res = await callFetchMubiCategory(backendUrl, cat);
+    const items = Array.isArray(res?.items) ? res.items : [];
+    AppState.mubiFetchedCategories.add(cat);
+
+    if (items.length > 0) {
+      CinemagDB.mergeIncomingRecords(items, { persist: CinemagDB.canWrite });
+      renderNavigation();
+      showToast(`"${cat}": ${items.length} film MUBİ'den yüklendi.`, "success");
+    } else {
+      showToast(`"${cat}" kategorisi için yeni film bulunamadı.`, "info");
+    }
+  } catch (err) {
+    showToast(err?.message || `"${cat}" kategorisi MUBİ'den çekilemedi.`, "error");
+  } finally {
+    if (AppState.mubiLoadingCategory === cat) {
+      AppState.mubiLoadingCategory = "";
+    }
+    renderActiveView();
+  }
+}
+
 function bindViewInputs() {
   renderHomeIgImagePreview();
 
@@ -1974,9 +2018,11 @@ function bindViewInputs() {
   const mubiSelect = document.getElementById("mubi-category-select");
   if (mubiSelect) {
     mubiSelect.addEventListener("change", e => {
-      AppState.mubiCategory = e.target.value;
+      const cat = e.target.value;
+      AppState.mubiCategory = cat;
       AppState.pages.mubi = 1;
       renderActiveView();
+      void loadMubiCategoryOnDemand(cat);
     });
   }
 
@@ -2602,11 +2648,22 @@ document.addEventListener("click", async e => {
     return;
   }
 
+  const fetchMubiCatBtn = e.target.closest("[data-fetch-mubi-cat]");
+  if (fetchMubiCatBtn) {
+    const cat = fetchMubiCatBtn.getAttribute("data-fetch-mubi-cat");
+    if (cat) {
+      void loadMubiCategoryOnDemand(cat, { force: true });
+    }
+    return;
+  }
+
   const mubiCatBtn = e.target.closest("[data-mubi-cat]");
   if (mubiCatBtn) {
-    AppState.mubiCategory = mubiCatBtn.getAttribute("data-mubi-cat");
+    const cat = mubiCatBtn.getAttribute("data-mubi-cat");
+    AppState.mubiCategory = cat;
     AppState.pages.mubi = 1;
     renderActiveView();
+    void loadMubiCategoryOnDemand(cat);
     return;
   }
   if (e.target.closest("[data-clear-mubi]")) {
@@ -2657,6 +2714,25 @@ document.addEventListener("click", async e => {
   const openArchiveEl = e.target.closest("[data-open-archive]");
   if (openArchiveEl) {
     openArchiveDetail(openArchiveEl.getAttribute("data-open-archive"));
+    return;
+  }
+
+  const deleteArticleBtn = e.target.closest("[data-delete-article]");
+  if (deleteArticleBtn) {
+    if (!requireEditorRole("İçerik silme")) return;
+    const id = deleteArticleBtn.getAttribute("data-delete-article");
+    const targetItem = CinemagDB.getArticleById(id);
+    if (!targetItem) return;
+    const confirmed = window.confirm(`"${targetItem.title}" içeriğini kalıcı olarak silmek istiyor musunuz?`);
+    if (!confirmed) return;
+    const removed = CinemagDB.deleteArticle(id);
+    if (removed) {
+      closeDetailModal();
+      updateHeaderStatus();
+      renderNavigation();
+      renderActiveView();
+      showToast(`"${removed.title}" kalıcı olarak silindi.`, "info");
+    }
     return;
   }
 

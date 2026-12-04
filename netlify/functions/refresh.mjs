@@ -935,124 +935,300 @@ function extractNextDataJson(html) {
   }
 }
 
+const MUBI_TR_HEADERS = {
+  "User-Agent":
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/132.0.0.0 Safari/537.36",
+  Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+  "Accept-Language": "tr-TR,tr;q=0.9,en-US;q=0.6,en;q=0.5"
+};
+
+const MUBI_CATEGORY_MAP = {
+  "Öne Çıkanlar": {
+    key: "one-cikanlar",
+    url: "https://mubi.com/tr/films?sort=trending",
+    desc: "MUBİ Türkiye'de öne çıkan ve gündemdeki filmler."
+  },
+  "MUBİ'de Yeni": {
+    key: "mubide-yeni",
+    url: "https://mubi.com/tr/films?sort=year",
+    desc: "MUBİ Türkiye kataloğundaki en yeni yapımlar."
+  },
+  "MUBİ Sunumları": {
+    key: "mubi-sunumlari",
+    url: "https://mubi.com/tr/collections/mubi-releases",
+    desc: "MUBİ Sunumları özel gösterim seçkisi."
+  },
+  Koleksiyon: {
+    key: "koleksiyon",
+    url: "https://mubi.com/tr/collections/filmmaking",
+    desc: "MUBİ Türkiye küratör koleksiyon seçkisi."
+  },
+  "Popüler": {
+    key: "populer",
+    url: "https://mubi.com/tr/films?sort=popularity_quality_score",
+    desc: "MUBİ Türkiye'de en popüler filmler."
+  },
+  "Küratörün Sahnesi": {
+    key: "kuratorun-sahnesi",
+    url: "https://mubi.com/tr/collections/modern-provocations",
+    desc: "MUBİ küratörlerinin öne çıkardığı çağdaş seçki."
+  },
+  "Bir Bölüm Daha: Diziler": {
+    key: "diziler",
+    url: "https://mubi.com/tr/films?genre=TV+Movie&sort=weighted_rating",
+    fallbackUrl: "https://mubi.com/tr/films?genre=Drama&sort=trending",
+    desc: "MUBİ Türkiye dizi, mini dizi ve televizyon yapımları seçkisi."
+  },
+  "Biz Bize": {
+    key: "biz-bize",
+    url: "https://mubi.com/tr/collections/chosen-families",
+    desc: "Seçilmiş aileler ve samimi hikâyeler seçkisi."
+  },
+  "MUBİ Top 1000": {
+    key: "top-1000",
+    url: "https://mubi.com/tr/films?sort=weighted_rating",
+    desc: "MUBİ izleyicilerinin en yüksek puan verdiği başyapıtlar."
+  },
+  "En Yeni En İyi": {
+    key: "en-yeni-en-iyi",
+    url: "https://mubi.com/tr/films?year=2020&sort=weighted_rating",
+    desc: "2020 sonrası dönemin en yüksek puanlı filmleri."
+  },
+  "Başucu Filmleri": {
+    key: "basucu-filmleri",
+    url: "https://mubi.com/tr/films?year=2000&sort=weighted_rating",
+    desc: "2000'ler sinemasının başucu klasikleri."
+  },
+  "Seyircinin Seçimi": {
+    key: "seyircinin-secimi",
+    url: "https://mubi.com/tr/films?sort=wanted_sort",
+    desc: "MUBİ seyircilerinin en çok izlemek istediği filmler."
+  },
+  "Eski Dostlar": {
+    key: "eski-dostlar",
+    url: "https://mubi.com/tr/films?year=1990&sort=weighted_rating",
+    desc: "1990'lar sinemasının unutulmaz klasikleri."
+  },
+  "Sinemanın Sıfırıncı Yılı: İlk Başyapıtlar": {
+    key: "ilk-basyapitlar",
+    url: "https://mubi.com/tr/collections/early-cinema",
+    desc: "Sinema tarihinin ilk dönem başyapıtları."
+  },
+  "Dostlar, Sevgililer, Yabancılar": {
+    key: "dostlar-sevgililer",
+    url: "https://mubi.com/tr/collections/friends-lovers-strangers-tr",
+    desc: "İlişkiler, dostluklar ve karşılaşmalar üzerine MUBİ seçkisi."
+  },
+  "Bit Pazarı": {
+    key: "bit-pazari",
+    url: "https://mubi.com/tr/films?year=1970&sort=weighted_rating",
+    desc: "1970'ler arşivinden kült ve nadide yapımlar."
+  },
+  "Radikal Şiirsellik: İran Sinemasının Hazineleri": {
+    key: "iran-sinemasi",
+    url: "https://mubi.com/tr/films?country=Iran&sort=weighted_rating",
+    desc: "İran sinemasının şiirsel başyapıtları."
+  },
+  "Şimdi Cannes Zamanı": {
+    key: "cannes-zamani",
+    url: "https://mubi.com/tr/films?country=France&sort=weighted_rating",
+    preferAwarded: true,
+    desc: "Cannes ve Fransız sinemasının öne çıkan filmleri."
+  },
+  "Ve Oscar'ı Kazanan": {
+    key: "ve-oscar",
+    url: "https://mubi.com/tr/collections/oscars",
+    desc: "Oscar ödüllü filmler MUBİ seçkisi."
+  },
+  "Film Festivallerinin Gözde Filmleri": {
+    key: "festival-gozdeleri",
+    url: "https://mubi.com/tr/films?year=2010&sort=weighted_rating",
+    preferAwarded: true,
+    desc: "Uluslararası film festivallerinin gözde yapımları."
+  },
+  "MUBİ Podcast'ten Seçmeler": {
+    key: "mubi-podcast",
+    url: "https://mubi.com/tr/collections/sonic-journeys",
+    desc: "Ses, müzik ve MUBİ küratör seçkileri."
+  },
+  "Yeni Bir Bakışla: Kameranın Ardındaki Kadınlar": {
+    key: "kadin-yonetmenler",
+    url: "https://mubi.com/tr/collections/women-directors",
+    desc: "Kadın yönetmenlerin imzasını taşıyan MUBİ seçkisi."
+  },
+  "Altın Palmiyeler, Aslanlar, Ayılar: Festivallerden Büyük Ödülle Dönenler": {
+    key: "buyuk-odulluler",
+    url: "https://mubi.com/tr/films?sort=popularity_quality_score",
+    preferAwarded: true,
+    sliceStart: 6,
+    desc: "Cannes, Venedik ve Berlin gibi büyük festivallerden ödülle dönen yapımlar."
+  },
+  "Aranıyor: Suç Filmleri": {
+    key: "suc-filmleri",
+    url: "https://mubi.com/tr/films?genre=Crime&sort=weighted_rating",
+    desc: "Suç ve gerilim sinemasının seçkin örnekleri."
+  },
+  "Kırmızı Halı: Cannes'dan Ödülle Dönenler": {
+    key: "kirmizi-hali-cannes",
+    url: "https://mubi.com/tr/films?country=France&sort=popularity_quality_score",
+    preferAwarded: true,
+    desc: "Cannes kırmızı halısından ve uluslararası yarışmalardan öne çıkanlar."
+  }
+};
+
+function mapMubiFilmRecord(f, categoryName, cfg, sourceName = "MUBİ Türkiye Koleksiyonları") {
+  const filmUrl = f.web_url
+    ? String(f.web_url).replace("https://mubi.com/films/", "https://mubi.com/tr/films/")
+    : `https://mubi.com/tr/films/${f.slug || f.id}`;
+
+  const director =
+    (Array.isArray(f.directors) ? f.directors.map(d => d?.name).filter(Boolean).join(", ") : "") || "Bilinmiyor";
+  const country = Array.isArray(f.historic_countries) ? f.historic_countries.filter(Boolean).join(", ") : "";
+  const genres = Array.isArray(f.genres) ? f.genres.filter(Boolean).join(", ") : "";
+  const duration = f.duration ? `${f.duration} dk` : "";
+  const rating = typeof f.average_rating_out_of_ten === "number" ? f.average_rating_out_of_ten.toFixed(1) : "";
+  const awards = [f.award?.title, f.highlighted_industry_event_entry?.award_name].filter(Boolean).join(" · ");
+  const festivals = [f.highlighted_industry_event_entry?.event_name].filter(Boolean).join(" · ");
+  const synopsis = String(f.default_editorial || f.short_synopsis || `${categoryName} seçkisinde yer alan film.`).trim();
+  const summary = String(f.short_synopsis || synopsis).trim();
+  const content = [f.short_synopsis, f.default_editorial]
+    .map(s => String(s || "").trim())
+    .filter(Boolean)
+    .filter((v, i, arr) => arr.indexOf(v) === i)
+    .join("\n\n");
+  const imageUrl = f.still_url || f.stills?.retina || f.stills?.standard || f.portrait_image || "";
+  const images = Array.from(new Set([imageUrl, f.stills?.retina, f.portrait_image].filter(Boolean)));
+  const videos = f.trailer_url ? [{ type: "video", url: f.trailer_url }] : [];
+
+  return {
+    id: `mubi-${cfg.key}-${f.slug || f.id}`,
+    type: "mubi",
+    category: "MUBİ Film Önerileri",
+    subCategory: categoryName,
+    collectionSlug: cfg.key,
+    title: String(f.title || f.original_title || "").trim(),
+    originalTitle: String(f.original_title || f.title || "").trim(),
+    year: f.year ? String(f.year) : "",
+    duration,
+    director,
+    country,
+    genres,
+    rating,
+    synopsis,
+    summary,
+    content: content || synopsis,
+    awards,
+    festivals,
+    categoryConnection: cfg.desc || `${categoryName} — MUBİ Türkiye seçkisi.`,
+    imageUrl,
+    images,
+    videos,
+    links: [{ text: `${categoryName} (MUBİ Türkiye)`, url: cfg.url }],
+    source: sourceName,
+    sourceUrl: filmUrl,
+    publishDate: new Date().toISOString().slice(0, 10)
+  };
+}
+
+async function fetchSingleMubiCategory(categoryName, maxFilms = 8) {
+  const cfg = MUBI_CATEGORY_MAP[categoryName];
+  if (!cfg) {
+    return { ok: false, category: categoryName, items: [], error: `Bilinmeyen MUBİ kategorisi: ${categoryName}` };
+  }
+
+  const enFallback = cfg.url.includes("https://mubi.com/tr/")
+    ? cfg.url.replace("https://mubi.com/tr/", "https://mubi.com/en/")
+    : null;
+  const urlsToTry = Array.from(new Set([cfg.url, cfg.fallbackUrl, enFallback].filter(Boolean)));
+  let rawFilms = [];
+  let lastError = "MUBİ kategori verisi alınamadı";
+
+  for (const targetUrl of urlsToTry) {
+    const res = await fetchTextWithTimeout(targetUrl, LISTING_TIMEOUT_MS, MUBI_TR_HEADERS);
+    if (!res.ok) {
+      lastError = res.error || lastError;
+      continue;
+    }
+    const nextData = extractNextDataJson(res.text);
+    const pp = nextData?.props?.pageProps || {};
+    const list = pp.collection?.films || pp.initialResultsPage?.results || [];
+    if (Array.isArray(list) && list.length > 0) {
+      rawFilms = list.filter(f => f && (f.title || f.original_title));
+      break;
+    }
+  }
+
+  if (rawFilms.length === 0) {
+    return { ok: false, category: categoryName, items: [], error: lastError };
+  }
+
+  let ordered = [...rawFilms];
+  if (cfg.preferAwarded) {
+    ordered.sort((a, b) => {
+      const awA = a.award || a.highlighted_industry_event_entry ? 1 : 0;
+      const awB = b.award || b.highlighted_industry_event_entry ? 1 : 0;
+      return awB - awA;
+    });
+  }
+
+  const start = cfg.sliceStart || 0;
+  let sliced = ordered.slice(start, start + maxFilms);
+  if (sliced.length === 0) {
+    sliced = ordered.slice(0, maxFilms);
+  }
+
+  const items = sliced.map(f => mapMubiFilmRecord(f, categoryName, cfg));
+  return { ok: true, category: categoryName, items };
+}
+
 async function fetchMubiCollections(source, knownUrlSet = new Set()) {
-  const trHeaders = { "Accept-Language": "tr-TR,tr;q=0.9,en;q=0.6" };
-  const listRes = await fetchTextWithTimeout(source.url, LISTING_TIMEOUT_MS, trHeaders);
-  if (!listRes.ok) {
-    return {
-      sourceStatus: { id: source.id, domain: source.domain, status: "error", error: listRes.error },
-      items: []
-    };
-  }
-
-  const nextData = extractNextDataJson(listRes.text);
-  const rawCollections = nextData?.props?.pageProps?.initialResultsPage?.results || [];
-  if (!Array.isArray(rawCollections) || rawCollections.length === 0) {
-    return {
-      sourceStatus: { id: source.id, domain: source.domain, status: "error", error: "MUBİ koleksiyon listesi alınamadı" },
-      items: []
-    };
-  }
-
-  const maxCollections = IS_NETLIFY_PROD ? 12 : 18;
-  const maxFilmsPerCol = IS_NETLIFY_PROD ? 5 : 6;
+  const coreCategories = [
+    "Öne Çıkanlar",
+    "MUBİ'de Yeni",
+    "MUBİ Sunumları",
+    "Popüler",
+    "Ve Oscar'ı Kazanan",
+    "Aranıyor: Suç Filmleri"
+  ];
   const deadlineAt = IS_NETLIFY_PROD ? Date.now() + 6500 : null;
-  const targetCollections = rawCollections.filter(c => c?.slug).slice(0, maxCollections);
-
-  const seenUrls = new Set();
   let skippedCount = 0;
+  let fetchedCats = 0;
 
-  const detailResults = await runWithConcurrencyPool(
-    targetCollections.map(colMeta => async () => {
+  const catResults = await runWithConcurrencyPool(
+    coreCategories.map((catName, idx) => async () => {
       if (deadlineAt && Date.now() > deadlineAt) return [];
-      const colUrl = `https://mubi.com/tr/collections/${encodeURIComponent(colMeta.slug)}`;
-      const dRes = await fetchTextWithTimeout(colUrl, DETAIL_TIMEOUT_MS, trHeaders);
-      if (!dRes.ok) return [];
-
-      const dJson = extractNextDataJson(dRes.text);
-      const col = dJson?.props?.pageProps?.collection;
-      const films = Array.isArray(col?.films) ? col.films : [];
-      if (films.length === 0) return [];
-
-      const collectionTitle = String(colMeta.full_title || col.title || colMeta.title || "MUBİ Seçkisi").trim();
-      const collectionDesc = String(
-        colMeta.short_description || colMeta.description || `${collectionTitle} — MUBİ Türkiye küratör seçkisi.`
-      ).trim();
-
-      const colItems = [];
-      for (const f of films.slice(0, maxFilmsPerCol)) {
-        if (!f || (!f.title && !f.original_title)) continue;
-        const filmUrl = f.web_url
-          ? String(f.web_url).replace("https://mubi.com/films/", "https://mubi.com/tr/films/")
-          : `https://mubi.com/tr/films/${f.slug || f.id}`;
-
-        const canon = normalizeCanonicalUrl(filmUrl);
-        if (isKnownUrl(filmUrl, knownUrlSet)) {
+      if (idx > 0) {
+        await new Promise(resolve => setTimeout(resolve, 250 * (idx % 2)));
+      }
+      const res = await fetchSingleMubiCategory(catName, 4);
+      if (!res.ok) return [];
+      fetchedCats++;
+      const unseen = [];
+      for (const it of res.items) {
+        if (isKnownUrl(it.sourceUrl, knownUrlSet)) {
           skippedCount++;
           continue;
         }
-        if (canon && seenUrls.has(canon)) continue;
-        if (canon) seenUrls.add(canon);
-
-        const director =
-          (Array.isArray(f.directors) ? f.directors.map(d => d?.name).filter(Boolean).join(", ") : "") ||
-          "Bilinmiyor";
-        const country = Array.isArray(f.historic_countries)
-          ? f.historic_countries.filter(Boolean).join(", ")
-          : "";
-        const genres = Array.isArray(f.genres) ? f.genres.filter(Boolean).join(", ") : "";
-        const duration = f.duration ? `${f.duration} dk` : "";
-        const rating = typeof f.average_rating_out_of_ten === "number" ? f.average_rating_out_of_ten.toFixed(1) : "";
-        const awards = [f.award?.title, f.highlighted_industry_event_entry?.award_name]
-          .filter(Boolean)
-          .join(" · ");
-        const festivals = [f.highlighted_industry_event_entry?.event_name].filter(Boolean).join(" · ");
-        const synopsis = String(f.default_editorial || f.short_synopsis || `${collectionTitle} seçkisinde yer alan film.`).trim();
-        const summary = String(f.short_synopsis || synopsis).trim();
-        const content = [f.short_synopsis, f.default_editorial]
-          .map(s => String(s || "").trim())
-          .filter(Boolean)
-          .filter((v, i, arr) => arr.indexOf(v) === i)
-          .join("\n\n");
-        const imageUrl = f.still_url || f.stills?.retina || f.stills?.standard || f.portrait_image || "";
-        const images = Array.from(new Set([imageUrl, f.stills?.retina, f.portrait_image].filter(Boolean)));
-        const videos = f.trailer_url ? [{ type: "video", url: f.trailer_url }] : [];
-
-        colItems.push({
-          id: `mubi-${colMeta.slug}-${f.slug || f.id}`,
-          type: "mubi",
-          category: source.category,
-          subCategory: collectionTitle,
-          collectionSlug: colMeta.slug,
-          title: String(f.title || f.original_title || "").trim(),
-          originalTitle: String(f.original_title || f.title || "").trim(),
-          year: f.year ? String(f.year) : "",
-          duration,
-          director,
-          country,
-          genres,
-          rating,
-          synopsis,
-          summary,
-          content: content || synopsis,
-          awards,
-          festivals,
-          categoryConnection: collectionDesc,
-          imageUrl,
-          images,
-          videos,
-          links: [{ text: `${collectionTitle} (MUBİ Koleksiyonu)`, url: `https://mubi.com/tr/collections/${colMeta.slug}` }],
-          source: source.name,
-          sourceUrl: filmUrl,
-          publishDate: new Date().toISOString().slice(0, 10)
-        });
+        unseen.push(it);
       }
-      return colItems;
+      return unseen;
     }),
-    6
+    2
   );
 
-  const items = detailResults.flat();
+  const items = catResults.flat();
+  if (fetchedCats === 0 && items.length === 0 && skippedCount === 0) {
+    return {
+      sourceStatus: {
+        id: source.id,
+        domain: source.domain,
+        status: "error",
+        error: "MUBİ Türkiye kategorilerine erişilemedi"
+      },
+      items: []
+    };
+  }
+
   return {
     sourceStatus: {
       id: source.id,
@@ -1343,6 +1519,7 @@ async function translateItemsToTurkish(items, startedAt = Date.now(), { dedicate
       title: translatedTitle,
       content: translatedContent,
       summary: makeShortSummary(translatedContent, it.summary),
+      ...(it.type === "mubi" ? { synopsis: translatedContent } : {}),
       translatedByGemini: true
     };
   });
@@ -1368,12 +1545,6 @@ export default async function handler(req) {
   if (!user) {
     return jsonResponse({ error: "Senkronizasyon için oturum açmanız gerekir." }, 401);
   }
-  if (user.role !== "editor") {
-    return jsonResponse(
-      { error: "Misafir oturumu yalnızca önizleme yetkisine sahiptir. Manuel YENİLE işlemi için editör hesabıyla giriş yapın." },
-      403
-    );
-  }
 
   let body = {};
   try {
@@ -1383,6 +1554,40 @@ export default async function handler(req) {
   }
 
   const startedAt = Date.now();
+
+  if (body?.trigger === "fetch_mubi_category") {
+    const category = String(body?.category || "").trim();
+    if (!category || !MUBI_CATEGORY_MAP[category]) {
+      return jsonResponse({ error: "Geçersiz veya tanımsız MUBİ kategorisi.", items: [] }, 400);
+    }
+    const maxFilms = Math.max(1, Math.min(12, Number(body?.limit) || 8));
+    const catRes = await fetchSingleMubiCategory(category, maxFilms);
+    let finalItems = catRes.items;
+    let translation = null;
+    if (catRes.ok && catRes.items.length > 0 && body?.skipTranslate !== true) {
+      const trOut = await translateItemsToTurkish(catRes.items, startedAt);
+      finalItems = trOut.items;
+      translation = trOut.translation;
+    }
+    return jsonResponse(
+      {
+        syncedAt: new Date().toISOString(),
+        category,
+        ok: catRes.ok,
+        items: finalItems,
+        ...(translation ? { translation } : {}),
+        ...(catRes.error ? { error: catRes.error } : {})
+      },
+      catRes.ok ? 200 : 502
+    );
+  }
+
+  if (user.role !== "editor") {
+    return jsonResponse(
+      { error: "Misafir oturumu yalnızca önizleme yetkisine sahiptir. Manuel YENİLE işlemi için editör hesabıyla giriş yapın." },
+      403
+    );
+  }
 
   if (body?.trigger === "translate_items") {
     const rawList = Array.isArray(body?.items) ? body.items.slice(0, 8) : [];

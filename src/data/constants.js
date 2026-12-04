@@ -45,7 +45,7 @@ export const OFFICIAL_SOURCES = [
   { id: "ann-anime", name: "Anime News Network", domain: "animenewsnetwork.com", url: "https://www.animenewsnetwork.com/all/rss.xml?ann-edition=us", category: "Anime Sineması" },
   { id: "rt-anime", name: "Rotten Tomatoes Anime", domain: "editorial.rottentomatoes.com/anime", url: "https://editorial.rottentomatoes.com/guide/best-anime-movies/", category: "Anime Sineması" },
   { id: "rottentomatoes", name: "Rotten Tomatoes", domain: "editorial.rottentomatoes.com", url: "https://editorial.rottentomatoes.com/weekend-box-office/", category: "Rotten Tomatoes Haberleri" },
-  { id: "filmhafizasi", name: "Film Hafızası", domain: "filmhafizasi.com", url: "https://filmhafizasi.com/category/haberler/feed/", category: "Film Hafızası Haberleri" }
+  { id: "filmhafizasi", name: "Film Hafızası", domain: "filmhafizasi.com", url: "https://filmhafizasi.com/feed/", category: "Film Hafızası Haberleri" }
 ];
 
 export const MUBI_CATEGORIES = [

@@ -805,19 +805,16 @@ async function triggerManualRefresh() {
   `
   ).join("");
 
-  // Run 2-source chunks with 5 concurrent workers (isolate mubi-collections so it gets full budget)
+  // Run 2-source chunks with 5 concurrent workers; defer mubi-collections to the end so mubi.com doesn't get burst-throttled (405)
   const syncStartedAt = Date.now();
   const archivedCount = 0;
   const CHUNK_SIZE = 2;
   const chunks = [];
+  let deferredMubiCollections = null;
   let pendingBatch = [];
   for (const src of OFFICIAL_SOURCES) {
     if (src.id === "mubi-collections") {
-      if (pendingBatch.length > 0) {
-        chunks.push(pendingBatch);
-        pendingBatch = [];
-      }
-      chunks.push([src]);
+      deferredMubiCollections = src;
       continue;
     }
     pendingBatch.push(src);
@@ -828,6 +825,9 @@ async function triggerManualRefresh() {
   }
   if (pendingBatch.length > 0) {
     chunks.push(pendingBatch);
+  }
+  if (deferredMubiCollections) {
+    chunks.push([deferredMubiCollections]);
   }
 
   const runAsyncPool = async (items, concurrency, workerFn) => {

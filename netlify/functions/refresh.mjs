@@ -304,7 +304,8 @@ const OFFICIAL_SOURCES = [
     id: "filmhafizasi",
     name: "Film Hafızası",
     domain: "filmhafizasi.com",
-    url: "https://filmhafizasi.com/category/haberler/feed/",
+    url: "https://filmhafizasi.com/feed/",
+    fallbackRssUrl: "https://filmhafizasi.com/category/haberler/feed/",
     category: "Film Hafızası Haberleri",
     mode: "rss"
   }
@@ -1182,14 +1183,16 @@ async function fetchSingleMubiCategory(categoryName, maxFilms = 8) {
 }
 
 async function fetchMubiCollections(source, knownUrlSet = new Set()) {
-  const coreCategories = [
-    "Öne Çıkanlar",
-    "MUBİ'de Yeni",
-    "MUBİ Sunumları",
-    "Popüler",
-    "Ve Oscar'ı Kazanan",
-    "Aranıyor: Suç Filmleri"
-  ];
+  const coreCategories = IS_NETLIFY_PROD
+    ? ["Öne Çıkanlar", "MUBİ'de Yeni", "MUBİ Sunumları", "Popüler"]
+    : [
+        "Öne Çıkanlar",
+        "MUBİ'de Yeni",
+        "MUBİ Sunumları",
+        "Popüler",
+        "Ve Oscar'ı Kazanan",
+        "Aranıyor: Suç Filmleri"
+      ];
   const deadlineAt = IS_NETLIFY_PROD ? Date.now() + 6500 : null;
   let skippedCount = 0;
   let fetchedCats = 0;
@@ -1198,7 +1201,7 @@ async function fetchMubiCollections(source, knownUrlSet = new Set()) {
     coreCategories.map((catName, idx) => async () => {
       if (deadlineAt && Date.now() > deadlineAt) return [];
       if (idx > 0) {
-        await new Promise(resolve => setTimeout(resolve, 250 * (idx % 2)));
+        await new Promise(resolve => setTimeout(resolve, 350));
       }
       const res = await fetchSingleMubiCategory(catName, 4);
       if (!res.ok) return [];
@@ -1213,7 +1216,7 @@ async function fetchMubiCollections(source, knownUrlSet = new Set()) {
       }
       return unseen;
     }),
-    2
+    1
   );
 
   const items = catResults.flat();
@@ -1245,7 +1248,11 @@ async function checkSingleSource(source, knownUrlSet = new Set()) {
   if (source.mode === "mubi_collections") {
     return fetchMubiCollections(source, knownUrlSet);
   }
-  const res = await fetchTextWithTimeout(source.url, LISTING_TIMEOUT_MS);
+  let res = await fetchTextWithTimeout(source.url, LISTING_TIMEOUT_MS);
+  if (!res.ok && source.id === "mubi" && (res.status === 405 || res.status === 429)) {
+    await new Promise(resolve => setTimeout(resolve, 900));
+    res = await fetchTextWithTimeout(source.url, LISTING_TIMEOUT_MS);
+  }
 
   if (!res.ok) {
     // If primary URL failed but official fallback RSS URLs are configured, try them in order

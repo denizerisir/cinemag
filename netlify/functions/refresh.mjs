@@ -1091,8 +1091,16 @@ function mapMubiFilmRecord(f, categoryName, cfg, sourceName = "MUBİ Türkiye Ko
     .filter(Boolean)
     .filter((v, i, arr) => arr.indexOf(v) === i)
     .join("\n\n");
-  const imageUrl = f.still_url || f.stills?.retina || f.stills?.standard || f.portrait_image || "";
-  const images = Array.from(new Set([imageUrl, f.stills?.retina, f.portrait_image].filter(Boolean)));
+  const pickHttpUrl = v => (typeof v === "string" && /^https?:\/\//i.test(v.trim()) ? v.trim() : "");
+  const imageUrl =
+    pickHttpUrl(f.still_url) ||
+    pickHttpUrl(f.stills?.retina) ||
+    pickHttpUrl(f.stills?.standard) ||
+    pickHttpUrl(f.portrait_image) ||
+    "";
+  const images = Array.from(
+    new Set([imageUrl, pickHttpUrl(f.stills?.retina), pickHttpUrl(f.portrait_image)].filter(Boolean))
+  );
   const videos = f.trailer_url ? [{ type: "video", url: f.trailer_url }] : [];
 
   return {
@@ -1125,7 +1133,7 @@ function mapMubiFilmRecord(f, categoryName, cfg, sourceName = "MUBİ Türkiye Ko
   };
 }
 
-async function fetchSingleMubiCategory(categoryName, maxFilms = 8) {
+async function fetchSingleMubiCategory(categoryName, maxFilms = 8, deletedNoImageSet = null) {
   const cfg = MUBI_CATEGORY_MAP[categoryName];
   if (!cfg) {
     return { ok: false, category: categoryName, items: [], error: `Bilinmeyen MUBİ kategorisi: ${categoryName}` };
@@ -1175,20 +1183,41 @@ async function fetchSingleMubiCategory(categoryName, maxFilms = 8) {
   }
 
   const start = cfg.sliceStart || 0;
-  let sliced = ordered.slice(start, start + maxFilms);
-  if (sliced.length === 0) {
-    sliced = ordered.slice(0, maxFilms);
+  let mapped = ordered.slice(start).map(f => mapMubiFilmRecord(f, categoryName, cfg));
+  if (mapped.length === 0) {
+    mapped = ordered.map(f => mapMubiFilmRecord(f, categoryName, cfg));
   }
 
-  const items = sliced.map(f => mapMubiFilmRecord(f, categoryName, cfg));
-  return { ok: true, category: categoryName, items };
+  let skippedDeletedNoImage = 0;
+  if (deletedNoImageSet && deletedNoImageSet.size > 0) {
+    const filtered = [];
+    for (const it of mapped) {
+      const hasImg = Boolean(it.imageUrl || (Array.isArray(it.images) && it.images.length > 0));
+      if (!hasImg) {
+        const canon = it.sourceUrl ? normalizeCanonicalUrl(it.sourceUrl) : "";
+        const mubiTitleKey = `mubi film önerileri::${categoryName.trim().toLowerCase()}::${String(it.title || "")
+          .trim()
+          .replace(/\s+/g, " ")
+          .toLowerCase()}`;
+        if (deletedNoImageSet.has(canon) || deletedNoImageSet.has(it.id) || deletedNoImageSet.has(mubiTitleKey)) {
+          skippedDeletedNoImage++;
+          continue;
+        }
+      }
+      filtered.push(it);
+    }
+    mapped = filtered;
+  }
+
+  return { ok: true, category: categoryName, items: mapped.slice(0, maxFilms), skippedDeletedNoImage };
 }
 
 async function fetchMubiCollections(
   source,
   knownUrlSet = new Set(),
   populatedCategories = new Set(),
-  requestedCategories = null
+  requestedCategories = null,
+  deletedNoImageSet = null
 ) {
   const defaultCore = ["Öne Çıkanlar", "MUBİ'de Yeni", "MUBİ Sunumları", "Popüler"];
   const targetCategories =
@@ -1207,7 +1236,8 @@ async function fetchMubiCollections(
       if (idx > 0) {
         await new Promise(resolve => setTimeout(resolve, 300));
       }
-      const res = await fetchSingleMubiCategory(catName, 6);
+      const res = await fetchSingleMubiCategory(catName, 6, deletedNoImageSet);
+      skippedCount += Number(res.skippedDeletedNoImage) || 0;
       if (res.empty) {
         emptyCategories.push(catName);
         return [];
@@ -1258,10 +1288,11 @@ async function checkSingleSource(
   source,
   knownUrlSet = new Set(),
   populatedMubiSet = new Set(),
-  requestedMubiCategories = null
+  requestedMubiCategories = null,
+  deletedNoImageSet = null
 ) {
   if (source.mode === "mubi_collections") {
-    return fetchMubiCollections(source, knownUrlSet, populatedMubiSet, requestedMubiCategories);
+    return fetchMubiCollections(source, knownUrlSet, populatedMubiSet, requestedMubiCategories, deletedNoImageSet);
   }
   let res = await fetchTextWithTimeout(source.url, LISTING_TIMEOUT_MS);
   if (!res.ok && source.id === "mubi" && (res.status === 405 || res.status === 429)) {
@@ -1670,7 +1701,9 @@ export default async function handler(req) {
   );
 
   const results = await Promise.all(
-    targetSources.map(src => checkSingleSource(src, knownUrlSet, populatedMubiSet, requestedMubiCategories))
+    targetSources.map(src =>
+      checkSingleSource(src, knownUrlSet, populatedMubiSet, requestedMubiCategories, deletedNoImageSet)
+    )
   );
 
   if (deletedNoImageSet.size > 0) {

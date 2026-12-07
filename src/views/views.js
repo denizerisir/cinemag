@@ -698,11 +698,14 @@ export function renderMubiView(state) {
   }
 
   const hiddenEmptySet = new Set(CinemagDB.getEmptyMubiCategories());
-  const extraCategories = Array.from(categoryCounts.keys()).filter(cat => !MUBI_CATEGORIES.includes(cat));
-  const rawCategories = [...MUBI_CATEGORIES, ...extraCategories];
-  if (notebookCount > 0 && !rawCategories.includes("MUBİ Notebook")) {
-    rawCategories.push("MUBİ Notebook");
-  }
+  const extraCategories = Array.from(categoryCounts.keys()).filter(
+    cat => cat !== "MUBİ Notebook" && !MUBI_CATEGORIES.includes(cat)
+  );
+  const rawCategories = [
+    ...(notebookCount > 0 ? ["MUBİ Notebook"] : []),
+    ...MUBI_CATEGORIES.filter(cat => cat !== "MUBİ Notebook"),
+    ...extraCategories
+  ];
 
   // Strictly show ONLY populated categories (count > 0) and skip confirmed-empty ones
   const orderedCategories = rawCategories.filter(cat => {
@@ -747,11 +750,16 @@ export function renderMubiView(state) {
             class="min-h-[44px] bg-bg-surface border border-bg-elevated focus:border-accent-gold rounded-lg px-3 py-2 body-6 text-ink-primary focus:outline-none sm:w-72"
           >
             <option value="Tümü" ${activeCategory === "Tümü" ? "selected" : ""}>Tüm Kategoriler (${orderedCategories.length} Kategori · ${uniqueAllMubi.length} İçerik)</option>
-            ${orderedCategories.map((cat, idx) => {
-              const count = cat === "MUBİ Notebook" ? notebookCount : (categoryCounts.get(cat) || 0);
-              const labelPrefix = cat === "MUBİ Notebook" ? "" : `${idx + 1}. `;
-              return `<option value="${escapeHtml(cat)}" ${activeCategory === cat ? "selected" : ""}>${labelPrefix}${escapeHtml(cat)} (${count})</option>`;
-            }).join("")}
+            ${(() => {
+              let filmCatNum = 0;
+              return orderedCategories
+                .map(cat => {
+                  const count = cat === "MUBİ Notebook" ? notebookCount : (categoryCounts.get(cat) || 0);
+                  const labelPrefix = cat === "MUBİ Notebook" ? "" : `${++filmCatNum}. `;
+                  return `<option value="${escapeHtml(cat)}" ${activeCategory === cat ? "selected" : ""}>${labelPrefix}${escapeHtml(cat)} (${count})</option>`;
+                })
+                .join("");
+            })()}
           </select>
           <input
             id="mubi-search-input"
@@ -788,10 +796,13 @@ export function renderMubiView(state) {
           >
             Tümü (${uniqueAllMubi.length})
           </button>
-          ${orderedCategories.map((cat, idx) => {
-            const count = cat === "MUBİ Notebook" ? notebookCount : (categoryCounts.get(cat) || 0);
-            const labelPrefix = cat === "MUBİ Notebook" ? "" : `${idx + 1}. `;
-            return `
+          ${(() => {
+            let filmCatNum = 0;
+            return orderedCategories
+              .map(cat => {
+                const count = cat === "MUBİ Notebook" ? notebookCount : (categoryCounts.get(cat) || 0);
+                const labelPrefix = cat === "MUBİ Notebook" ? "" : `${++filmCatNum}. `;
+                return `
             <button
               type="button"
               data-mubi-cat="${escapeHtml(cat)}"
@@ -804,7 +815,9 @@ export function renderMubiView(state) {
               ${labelPrefix}${escapeHtml(cat)} (${count})
             </button>
           `;
-          }).join("")}
+              })
+              .join("");
+          })()}
         </div>
         <button
           type="button"

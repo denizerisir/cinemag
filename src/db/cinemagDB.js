@@ -38,6 +38,14 @@ export function normalizeCanonicalUrl(rawUrl) {
   }
 }
 
+function hasValidImageUrl(item) {
+  if (!item) return false;
+  if (typeof item.imageUrl === "string" && /^https?:\/\//i.test(item.imageUrl.trim())) {
+    return true;
+  }
+  return Array.isArray(item.images) && item.images.some(u => typeof u === "string" && /^https?:\/\//i.test(u.trim()));
+}
+
 function normalizeTitleKey(category, title) {
   const cleanTitle = String(title || "")
     .trim()
@@ -465,16 +473,17 @@ export const CinemagDB = {
     const [removed] = this.data.articles.splice(idx, 1);
     if (!this.data.settings) this.data.settings = {};
 
-    const hasImg = Boolean(
-      String(removed.imageUrl || "").trim() ||
-        (Array.isArray(removed.images) && removed.images.some(Boolean))
-    );
+    const hasImg = hasValidImageUrl(removed);
     const canonUrl = removed.sourceUrl ? normalizeCanonicalUrl(removed.sourceUrl) : "";
+    const titleScope =
+      removed.type === "mubi" ? `${removed.category}::${removed.subCategory || ""}` : removed.category;
+    const titleKey = normalizeTitleKey(titleScope, removed.title);
 
     if (!hasImg) {
       const next = new Set(this.getDeletedNoImageKeys());
       if (canonUrl) next.add(canonUrl);
       if (removed.id) next.add(removed.id);
+      if (removed.type === "mubi" && titleKey) next.add(titleKey);
       this.data.settings.deletedNoImageUrls = Array.from(next).slice(-500);
     } else if (canonUrl) {
       const next = new Set(this.getDeletedUrls());
@@ -551,23 +560,21 @@ export const CinemagDB = {
     incomingItems.forEach(item => {
       if (!item || !item.id || !item.title) return;
       const urlKey = item.sourceUrl ? normalizeCanonicalUrl(item.sourceUrl) : "";
-      const hasImg = Boolean(
-        String(item.imageUrl || "").trim() || (Array.isArray(item.images) && item.images.some(Boolean))
-      );
+      const hasImg = hasValidImageUrl(item);
+      const titleScope = item.type === "mubi" ? `${item.category}::${item.subCategory || ""}` : item.category;
+      const titleKey = normalizeTitleKey(titleScope, item.title);
+      const origKey = item.originalTitle ? normalizeTitleKey(titleScope, item.originalTitle) : "";
 
-      if ((urlKey && noImgSet.has(urlKey)) || noImgSet.has(item.id)) {
+      if ((urlKey && noImgSet.has(urlKey)) || noImgSet.has(item.id) || (titleKey && noImgSet.has(titleKey))) {
         if (!hasImg) return;
         if (urlKey) noImgSet.delete(urlKey);
         noImgSet.delete(item.id);
+        if (titleKey) noImgSet.delete(titleKey);
         this.data.settings.deletedNoImageUrls = Array.from(noImgSet);
         settingsChanged = true;
       } else if (urlKey && deletedSet.has(urlKey)) {
         return;
       }
-
-      const titleScope = item.type === "mubi" ? `${item.category}::${item.subCategory || ""}` : item.category;
-      const titleKey = normalizeTitleKey(titleScope, item.title);
-      const origKey = item.originalTitle ? normalizeTitleKey(titleScope, item.originalTitle) : "";
       const existing =
         byId.get(item.id) ||
         (item.type === "news" && urlKey ? byUrl.get(urlKey) : null) ||

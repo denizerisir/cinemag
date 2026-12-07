@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CINEMAG | Sinema Haberleri, Film Önerileri, Festival Gelişmeleri ve Dijital Arşiv Platformu</title>
+  <meta name="description" content="CINEMAG; 29 resmî sinema kaynağı, MUBİ Notebook, uluslararası ve ulusal festivaller, destek fonları, Gemini Instagram Stüdyosu ve Firebase/SQLite dijital arşiv platformu." />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://cinemag.netlify.app/" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+
+  <!-- Open Graph / Social Sharing -->
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="tr_TR" />
+  <meta property="og:title" content="CINEMAG | Sinema, Festival ve Dijital Arşiv Platformu" />
+  <meta property="og:description" content="29 resmî sinema kaynağı, tam metin/görsel/video akışı, Gemini destekli Instagram Stüdyosu ve Firebase/SQLite dijital arşiv sistemi." />
+  <meta property="og:url" content="https://cinemag.netlify.app/" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="CINEMAG | Sinema, Festival ve Dijital Arşiv Platformu" />
+  <meta name="twitter:description" content="Doğrulanmış sinema arşivi, manuel senkronizasyon ve Gemini destekli film öneri sistemi." />
+
+  <!-- Editorial Serif (Newsreader) + UI Sans (Manrope) + Mono (Geist Mono) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&family=Manrope:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,500;6..72,600;6..72,700&display=swap" rel="stylesheet" />
+
+  <!-- Schema.org JSON-LD: Organization, WebSite, FAQPage (.agents/skills/seo) -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        "name": "CINEMAG",
+        "url": "https://cinemag.netlify.app/",
+        "logo": "https://cinemag.netlify.app/favicon.svg",
+        "description": "Sinema Haberleri, Film Önerileri, Festival Gelişmeleri ve Dijital Arşiv Platformu"
+      },
+      {
+        "@type": "WebSite",
+        "name": "CINEMAG",
+        "url": "https://cinemag.netlify.app/",
+        "inLanguage": "tr-TR",
+        "description": "29 resmî sinema kaynağından canlı içerik toplayan, Gemini destekli Instagram Stüdyosu ve kalıcı Firebase/SQLite dijital arşivi."
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "CINEMAG sayfa açılışında otomatik veri çeker mi?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Hayır. CINEMAG açılışta dış sinema kaynaklarına otomatik ağ isteği göndermez; tüm veriler Firebase/SQLite veri tabanından yüklenir ve güncellemeler yalnızca manuel YENİLE komutuyla başlatılır."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Ön arşivleme ve GERİ AL sistemi nasıl çalışır?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Her YENİLE işleminden önce aktif kayıtlar benzersiz kimlik ve artan sürüm numarasıyla kalıcı arşive kopyalanır. Arşiv sekmesinden herhangi bir kayıt GERİ AL düğmesiyle önceki kategorisine geri yüklenebilir."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Erişilemeyen festival veya haber kaynakları nasıl işlenir?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Doğrulanmamış veya tahmini haber üretilmez. Erişilemeyen kaynaklar şeffaf biçimde Erişilemedi olarak raporlanır ve mevcut kayıtlar korunur."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+<body class="bg-bg-black text-ink-primary font-sans min-h-screen antialiased selection:bg-accent-crimson selection:text-ink-primary">
+  <a
+    href="#app-main"
+    class="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:px-4 focus:py-3 focus:rounded-lg focus:bg-accent-crimson focus:text-ink-primary button-sm"
+  >
+    Ana içeriğe atla
+  </a>
+
+  <div id="app-root" class="min-h-screen flex flex-col"></div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
